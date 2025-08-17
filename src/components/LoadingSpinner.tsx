@@ -1,4 +1,3 @@
-
 export function LoadingSpinner() {
     return (
         <svg

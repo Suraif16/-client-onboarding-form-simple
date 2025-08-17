@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { onboardingSchema, OnboardingFormData } from '@/lib/validation'
 import { SERVICE_OPTIONS, SERVICE_VALUES } from '@/constants/services'
 import { formatCurrency, formatDate } from '@/utils/formatting'
+import { useFormPersistence } from '@/hooks/useFormPersistence'
 import { FormField } from '@/components/FormField'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import { SuccessIcon } from '@/components/SuccessIcon'
@@ -32,6 +33,8 @@ export default function OnboardingForm() {
         }
     })
 
+    const { clearSavedData } = useFormPersistence(watch, setValue)
+
     // Pre-fill from query params (bonus feature)
     useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search)
@@ -41,7 +44,6 @@ export default function OnboardingForm() {
             setValue('services', [serviceParam])
         }
 
-        // Handle multiple services if comma-separated
         const servicesParam = urlParams.get('services')
         if (servicesParam) {
             const services = servicesParam.split(',').filter(s => SERVICE_VALUES.includes(s as any))
@@ -62,7 +64,6 @@ export default function OnboardingForm() {
                 throw new Error('API endpoint not configured')
             }
 
-            // Transform data for API
             const requestData = {
                 fullName: data.fullName,
                 email: data.email,
@@ -73,21 +74,37 @@ export default function OnboardingForm() {
                 acceptTerms: data.acceptTerms
             }
 
+            // TEMPORARY: Mock successful response for demo
+
+            // console.log('Would send to API:', requestData)
+            // await new Promise(resolve => setTimeout(resolve, 1500))
+            //
+            // setSubmitStatus('success')
+            // setSubmittedData(data)
+            // clearSavedData()
+            // return
+
+
+            // Real API call: Comment this out and uncomment above for a mock for sucessful response
+
             const response = await fetch(apiUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(requestData),
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(requestData),
             })
 
             if (response.ok) {
-                setSubmitStatus('success')
-                setSubmittedData(data)
+              setSubmitStatus('success')
+              setSubmittedData(data)
+              clearSavedData()
             } else {
-                const errorText = await response.text()
-                throw new Error(`Server error: ${response.status} ${errorText}`)
+              const errorText = await response.text()
+              throw new Error(`Server error: ${response.status} ${errorText}`)
             }
+
+
         } catch (error) {
             setSubmitStatus('error')
             setErrorMessage(
@@ -107,6 +124,7 @@ export default function OnboardingForm() {
 
     const handleStartOver = () => {
         reset()
+        clearSavedData()
         setSubmitStatus('idle')
         setSubmittedData(null)
         setErrorMessage('')
@@ -115,35 +133,63 @@ export default function OnboardingForm() {
     // Success page
     if (submitStatus === 'success' && submittedData) {
         return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-                <div className="max-w-md w-full space-y-8">
-                    <div className="bg-white shadow-md rounded-lg p-8">
-                        <div className="text-center">
-                            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
-                                <SuccessIcon />
-                            </div>
-                            <h2 className="text-2xl font-bold text-gray-900 mb-4">Success!</h2>
-                            <p className="text-gray-600 mb-6">Your onboarding form has been submitted successfully.</p>
-
-                            <div className="bg-gray-50 rounded-lg p-4 text-left space-y-2 text-sm">
-                                <h3 className="font-semibold text-gray-900 mb-3">Submission Summary:</h3>
-                                <p><span className="font-medium">Name:</span> {submittedData.fullName}</p>
-                                <p><span className="font-medium">Email:</span> {submittedData.email}</p>
-                                <p><span className="font-medium">Company:</span> {submittedData.companyName}</p>
-                                <p><span className="font-medium">Services:</span> {submittedData.services.join(', ')}</p>
-                                {submittedData.budgetUsd && (
-                                    <p><span className="font-medium">Budget:</span> {formatCurrency(submittedData.budgetUsd)}</p>
-                                )}
-                                <p><span className="font-medium">Start Date:</span> {formatDate(submittedData.projectStartDate)}</p>
-                            </div>
-
-                            <button
-                                onClick={handleStartOver}
-                                className="mt-6 w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors duration-200"
-                            >
-                                Submit Another Form
-                            </button>
+            <div className="page-container">
+                <div className="form-container">
+                    <div className="status-card success-card">
+                        <div className="status-icon success-icon">
+                            <SuccessIcon />
                         </div>
+                        <h2 className="status-title">Success!</h2>
+                        <p className="status-message">Your onboarding form has been submitted successfully.</p>
+
+                        <div className="summary-card">
+                            <h3 className="summary-title">Submission Summary:</h3>
+                            <div className="summary-item">
+                                <span className="summary-label">Name:</span> {submittedData.fullName}
+                            </div>
+                            <div className="summary-item">
+                                <span className="summary-label">Email:</span> {submittedData.email}
+                            </div>
+                            <div className="summary-item">
+                                <span className="summary-label">Company:</span> {submittedData.companyName}
+                            </div>
+                            <div className="summary-item">
+                                <span className="summary-label">Services:</span> {submittedData.services.join(', ')}
+                            </div>
+                            {submittedData.budgetUsd && (
+                                <div className="summary-item">
+                                    <span className="summary-label">Budget:</span> {formatCurrency(submittedData.budgetUsd)}
+                                </div>
+                            )}
+                            <div className="summary-item">
+                                <span className="summary-label">Start Date:</span> {formatDate(submittedData.projectStartDate)}
+                            </div>
+                        </div>
+
+                        <button onClick={handleStartOver} className="action-button success-button">
+                            Submit Another Form
+                        </button>
+                    </div>
+                </div>
+            </div>
+        )
+    }
+
+    // Error page
+    if (submitStatus === 'error') {
+        return (
+            <div className="page-container">
+                <div className="form-container">
+                    <div className="status-card error-card">
+                        <div className="status-icon error-icon">
+                            <ErrorIcon />
+                        </div>
+                        <h2 className="status-title">Submission Failed</h2>
+                        <p className="status-message">{errorMessage}</p>
+
+                        <button onClick={() => setSubmitStatus('idle')} className="action-button error-button">
+                            Try Again
+                        </button>
                     </div>
                 </div>
             </div>
@@ -152,35 +198,15 @@ export default function OnboardingForm() {
 
     // Main form
     return (
-        <div className="min-h-screen bg-gray-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-md w-full space-y-8">
-                <div>
-                    <h1 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-                        Client Onboarding
-                    </h1>
-                    <p className="mt-2 text-center text-sm text-gray-600">
-                        Tell us about your project requirements
-                    </p>
+        <div className="page-container">
+            <div className="form-container">
+                <div className="form-header">
+                    <h1 className="form-title">Client Onboarding</h1>
+                    <p className="form-subtitle">Tell us about your project requirements</p>
                 </div>
 
-                <div className="bg-white shadow-md rounded-lg p-8">
-                    {submitStatus === 'error' && (
-                        <div className="error-alert" role="alert">
-                            <svg className="error-alert-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            <div className="error-alert-content">
-                                <div className="error-alert-title">
-                                    Submission Failed
-                                </div>
-                                <div className="error-alert-message">
-                                    {errorMessage}
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
+                <div className="form-card">
+                    <form onSubmit={handleSubmit(onSubmit)} className="form-content" noValidate>
                         <FormField error={errors.fullName?.message}>
                             <label htmlFor="fullName" className="form-label">
                                 Full Name *
@@ -229,9 +255,9 @@ export default function OnboardingForm() {
                         <FormField error={errors.services?.message}>
                             <fieldset>
                                 <legend className="form-label">Services Interested In *</legend>
-                                <div className="mt-2 space-y-2" role="group" aria-required="true">
+                                <div className="checkbox-group">
                                     {SERVICE_OPTIONS.map((service) => (
-                                        <div key={service.value} className="flex items-center">
+                                        <div key={service.value} className="checkbox-item">
                                             <input
                                                 {...register('services')}
                                                 type="checkbox"
@@ -283,7 +309,7 @@ export default function OnboardingForm() {
                         </FormField>
 
                         <FormField error={errors.acceptTerms?.message}>
-                            <div className="flex items-center">
+                            <div className="checkbox-item">
                                 <input
                                     {...register('acceptTerms')}
                                     type="checkbox"
@@ -297,14 +323,14 @@ export default function OnboardingForm() {
                             </div>
                         </FormField>
 
-                        <div>
+                        <div className="submit-section">
                             <button
                                 type="submit"
                                 disabled={isSubmitting}
-                                className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors duration-200"
+                                className="submit-button"
                             >
                                 {isSubmitting ? (
-                                    <div className="flex items-center">
+                                    <div className="button-content">
                                         <LoadingSpinner />
                                         Submitting...
                                     </div>
